@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /*
- * MinimalAppleACMProbe.cpp — Deferred boot probe for MinimalAppleACM.
- *
- * Gated behind boot-arg `acm`:
+ * Deferred boot probe for MinimalAppleACM, gated behind boot-arg `acm`:
  *   0 (default) : disabled, zero IORegistry footprint (classes not registered)
  *   1           : register with isolated node name "MinimalAppleACM" (local test)
  *   2           : publish as "AppleCredentialManager" in audit-only mode
  *   3           : publish as "AppleCredentialManager" with minimal protocol support
+ *
+ * Class registration uses the sheng/standard OSMetaClass preModLoad/postModLoad
+ * path (the UniXNU-uke class-ordering hook does not exist on this kernel).
  */
 #include <IOKit/IOService.h>
 #include <libkern/OSKextLib.h>
@@ -19,14 +20,6 @@
 extern kmod_info_t g_kernel_kmod_info;
 extern "C" void minimal_appleacm_static_init(void) __asm__("__GLOBAL__sub_I_MinimalAppleACM.cpp");
 extern "C" void minimal_appleacm_start(unsigned mode);
-
-/*
- * Optional board/kernel hook for ordered deferred class registration
- * (prevents sKextLock inversion on UniXNU-uke). Falls back to standard
- * OSMetaClass::preModLoad / postModLoad when absent.
- */
-extern "C" void *uke_kext_class_begin(const char *identifier) __attribute__((weak_import));
-extern "C" OSReturn uke_kext_class_end(void *handle) __attribute__((weak_import));
 
 extern "C" {
 volatile int32_t minimal_appleacm_stats[8] = {0};
@@ -41,18 +34,14 @@ extern "C" void minimal_appleacm_probe(void) {
 
     minimal_appleacm_stats[1] = (int32_t)mode;
 
-    void *handle = (&uke_kext_class_begin && &uke_kext_class_end)
-                       ? uke_kext_class_begin(g_kernel_kmod_info.name)
-                       : OSMetaClass::preModLoad(g_kernel_kmod_info.name);
+    void *handle = OSMetaClass::preModLoad(g_kernel_kmod_info.name);
     if (!handle) {
         minimal_appleacm_stats[0] = -10;
         printf("MinimalACM: preModLoad failed\n");
         return;
     }
     minimal_appleacm_static_init();
-    const OSReturn status = (&uke_kext_class_begin && &uke_kext_class_end)
-                                ? uke_kext_class_end(handle)
-                                : OSMetaClass::postModLoad(handle);
+    const OSReturn status = OSMetaClass::postModLoad(handle);
     if (status != kOSReturnSuccess) {
         minimal_appleacm_stats[0] = -11;
         printf("MinimalACM: postModLoad failed (%d)\n", (int)status);
