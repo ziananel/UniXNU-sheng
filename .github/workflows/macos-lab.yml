@@ -121,7 +121,7 @@ jobs:
               echo "$pinned"
             fi
           }
-          CORE_REF=$(resolve_ref "UniXNU/UniXNU" "$INPUT_CORE_REF" "$PIN_UNIXNU")
+          CORE_REF=$(resolve_ref "ziananel/UniXNU" "$INPUT_CORE_REF" "$PIN_UNIXNU")
           NATIVEMETAL_REF=$(resolve_ref "UniXNU/NativeMetal" "$INPUT_NATIVEMETAL_REF" "$PIN_NATIVEMETAL")
           UEFI_REF="$PIN_UEFI"
           echo "Resolved companion refs (ref=${REF_TYPE}:${REF_NAME}):"
@@ -142,7 +142,7 @@ jobs:
       - name: Check out core sources
         uses: actions/checkout@v4
         with:
-          repository: UniXNU/UniXNU
+          repository: ziananel/UniXNU
           ref: ${{ steps.refs.outputs.core_ref }}
           path: UniXNU
           submodules: recursive

@@ -536,6 +536,7 @@ void native_legacy_display_probe(void) {
 void native_legacy_display_late_probe(void);
 extern void native_hid_input_probe(void);
 extern void native_keystore_probe(void);
+extern "C" void native_minimal_probe(void) __attribute__((weak_import)); // minimal/MinimalBridgeProbe.cpp, acm/sep=1..3
 extern void native_touch_probe(void);
 extern void sheng_cpufreq_probe(void);
 extern void sheng_thermal_probe(void) __attribute__((weak_import));       // ThermalProbe.cpp, thermal=1
@@ -695,6 +696,7 @@ void native_legacy_display_late_probe(void) {
     if (sheng_software_aes_probe) sheng_software_aes_probe();
 #endif
     native_keystore_probe();
+    if (native_minimal_probe) native_minimal_probe();
     sheng_cpufreq_probe();
     if (sheng_thermal_probe) sheng_thermal_probe();
     if (sheng_thermal_level_probe) sheng_thermal_level_probe();

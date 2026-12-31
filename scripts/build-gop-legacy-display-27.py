@@ -743,6 +743,24 @@ for stem, extra in [('WifiNet', ('-I', str(WIFI / 'include'))), ('AppleARMBackli
     run([llvm / 'llvm-objcopy', '--remove-section=__DATA,__mod_init_func', f'--globalize-symbol=__GLOBAL__sub_I_{stem}.cpp',
          board_dir / (stem + '.o'), board_dir / (stem + '.late.o')])
     board_objects.append(board_dir / (stem + '.late.o'))
+# Minimal Apple ACM/SEP opt-in drivers: step 1 wires the deferred probes and the runtime
+# ACM bridge only; no AKS routing and no user-space verifier yet. Boot-args acm=0..3 /
+# sep=0..3 gate registration (0 = zero IORegistry footprint). Main driver TUs drop their
+# auto mod_init_func; the Probe calls __GLOBAL__sub_I_*.cpp explicitly, like the probes above.
+MINIMAL = DEVICE / 'package/minimal'
+minimal_inc = ('-I', str(MINIMAL))
+for _stem in ('MinimalAppleACM', 'MinimalAppleSEP'):
+    compile_cpp(MINIMAL / (_stem + '.cpp'), board_dir / (_stem + '.raw.o'), minimal_inc)
+    run([llvm / 'llvm-objcopy', '--remove-section=__DATA,__mod_init_func',
+         f'--globalize-symbol=__GLOBAL__sub_I_{_stem}.cpp',
+         board_dir / (_stem + '.raw.o'), board_dir / (_stem + '.late.o')])
+    board_objects.append(board_dir / (_stem + '.late.o'))
+for _stem in ('MinimalAppleACMProbe', 'MinimalAppleSEPProbe', 'MinimalBridgeProbe'):
+    compile_cpp(MINIMAL / (_stem + '.cpp'), board_dir / (_stem + '.o'), minimal_inc)
+    board_objects.append(board_dir / (_stem + '.o'))
+for _stem in ('MinimalAppleACMRegistry', 'MinimalAppleSEPRegistry'):
+    compile_c(MINIMAL / (_stem + '.c'), board_dir / (_stem + '.o'), extra=minimal_inc)
+    board_objects.append(board_dir / (_stem + '.o'))
 if USE_NATIVE_IOA2_AUDIO:
     IOA2_OUT = board_dir / 'native-ioa2-audio'
     IOA2_OUT.mkdir(parents=True, exist_ok=True)
@@ -1222,6 +1240,13 @@ sources = [ROOT / 'drivers/GopFramebuffer/NativeLegacyDisplay.cpp', ROOT / 'driv
            ROOT / 'scripts' / ABI_PATH.name, keystore_source, KITS / 'AksDiagExport.h',
            ROOT / 'drivers/AppleKeyStoreState/NativeKeyStoreEvents.cpp',
            ROOT / 'drivers/AppleKeyStoreState/NativeKeyStoreIdentityFile.h',
+           DEVICE / 'package/minimal/MinimalAppleACM.cpp', DEVICE / 'package/minimal/MinimalAppleACM.h',
+           DEVICE / 'package/minimal/MinimalAppleACMAbi.h', DEVICE / 'package/minimal/MinimalAppleACMRegistry.c',
+           DEVICE / 'package/minimal/MinimalAppleACMRegistry.h', DEVICE / 'package/minimal/MinimalAppleACMProbe.cpp',
+           DEVICE / 'package/minimal/MinimalAppleSEP.cpp', DEVICE / 'package/minimal/MinimalAppleSEP.h',
+           DEVICE / 'package/minimal/MinimalAppleSEPAbi.h', DEVICE / 'package/minimal/MinimalAppleSEPBackend.h',
+           DEVICE / 'package/minimal/MinimalAppleSEPRegistry.c', DEVICE / 'package/minimal/MinimalAppleSEPRegistry.h',
+           DEVICE / 'package/minimal/MinimalAppleSEPProbe.cpp', DEVICE / 'package/minimal/MinimalBridgeProbe.cpp',
            ROOT / f'scripts/hid-device-{BUILD}.json', hid_probe]
 sources += [KITS / name for name in ('CpuFreqProbe.cpp', 'CpuFreqSnapshot.h', 'ThermalPolicy.h', 'ThermalProbe.h', 'ThermalProbe.cpp', 'ThermalLevel.h', 'ThermalLevel.cpp', 'GpuPowerProbe.cpp', 'GpuDcvsPolicy.h', 'GpuIfpc.h', 'GpuLlcc.h')]
 sources += [KITS / name for name in ('BluetoothProbe.cpp', 'BluetoothFirmware.h', 'BluetoothHciTrace.h', 'WcnPower.h')]
